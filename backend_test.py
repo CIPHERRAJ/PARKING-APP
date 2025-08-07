@@ -70,6 +70,284 @@ class SmartParkingAPITester:
         """Test root endpoint"""
         return self.run_test("Root Endpoint", "GET", "", 200)
 
+    # Authentication Tests
+    def test_admin_login(self):
+        """Test admin login"""
+        login_data = {
+            "username": "admin",
+            "password": "admin123"
+        }
+        success, response = self.run_test("Admin Login", "POST", "api/auth/login", 200, data=login_data)
+        if success and 'access_token' in response:
+            self.admin_token = response['access_token']
+            print(f"   Admin token obtained: {self.admin_token[:20]}...")
+            user_info = response.get('user', {})
+            print(f"   User: {user_info.get('full_name')} ({user_info.get('role')})")
+        return success, response
+
+    def test_operator_login(self):
+        """Test operator login"""
+        login_data = {
+            "username": "operator1",
+            "password": "operator123"
+        }
+        success, response = self.run_test("Operator Login", "POST", "api/auth/login", 200, data=login_data)
+        if success and 'access_token' in response:
+            self.operator_token = response['access_token']
+            print(f"   Operator token obtained: {self.operator_token[:20]}...")
+            user_info = response.get('user', {})
+            print(f"   User: {user_info.get('full_name')} ({user_info.get('role')})")
+        return success, response
+
+    def test_attendant_login(self):
+        """Test attendant login"""
+        login_data = {
+            "username": "attendant1",
+            "password": "attendant123"
+        }
+        success, response = self.run_test("Attendant Login", "POST", "api/auth/login", 200, data=login_data)
+        if success and 'access_token' in response:
+            self.attendant_token = response['access_token']
+            print(f"   Attendant token obtained: {self.attendant_token[:20]}...")
+            user_info = response.get('user', {})
+            print(f"   User: {user_info.get('full_name')} ({user_info.get('role')})")
+        return success, response
+
+    def test_invalid_login(self):
+        """Test invalid login credentials"""
+        login_data = {
+            "username": "invalid_user",
+            "password": "wrong_password"
+        }
+        return self.run_test("Invalid Login", "POST", "api/auth/login", 401, data=login_data)
+
+    def test_get_current_user_admin(self):
+        """Test getting current user info with admin token"""
+        if not self.admin_token:
+            print("❌ No admin token available")
+            return False, {}
+        return self.run_test("Get Current User (Admin)", "GET", "api/auth/me", 200, token=self.admin_token)
+
+    def test_get_current_user_operator(self):
+        """Test getting current user info with operator token"""
+        if not self.operator_token:
+            print("❌ No operator token available")
+            return False, {}
+        return self.run_test("Get Current User (Operator)", "GET", "api/auth/me", 200, token=self.operator_token)
+
+    def test_get_current_user_attendant(self):
+        """Test getting current user info with attendant token"""
+        if not self.attendant_token:
+            print("❌ No attendant token available")
+            return False, {}
+        return self.run_test("Get Current User (Attendant)", "GET", "api/auth/me", 200, token=self.attendant_token)
+
+    # Admin-only endpoint tests
+    def test_admin_get_users(self):
+        """Test getting all users (admin only)"""
+        if not self.admin_token:
+            print("❌ No admin token available")
+            return False, {}
+        success, response = self.run_test("Get All Users (Admin)", "GET", "api/admin/users", 200, token=self.admin_token)
+        if success and 'users' in response:
+            users = response['users']
+            print(f"   Found {len(users)} users in system")
+            for user in users:
+                print(f"   - {user.get('username')} ({user.get('role')}) - {user.get('full_name')}")
+        return success, response
+
+    def test_operator_get_users_forbidden(self):
+        """Test that operator cannot access user management"""
+        if not self.operator_token:
+            print("❌ No operator token available")
+            return False, {}
+        return self.run_test("Get Users (Operator - Should Fail)", "GET", "api/admin/users", 403, token=self.operator_token)
+
+    def test_attendant_get_users_forbidden(self):
+        """Test that attendant cannot access user management"""
+        if not self.attendant_token:
+            print("❌ No attendant token available")
+            return False, {}
+        return self.run_test("Get Users (Attendant - Should Fail)", "GET", "api/admin/users", 403, token=self.attendant_token)
+
+    def test_admin_create_user(self):
+        """Test creating a new user (admin only)"""
+        if not self.admin_token:
+            print("❌ No admin token available")
+            return False, {}
+        
+        timestamp = datetime.now().strftime('%H%M%S')
+        user_data = {
+            "username": f"testuser_{timestamp}",
+            "password": "testpass123",
+            "role": "attendant",
+            "full_name": f"Test User {timestamp}",
+            "email": f"testuser_{timestamp}@test.com"
+        }
+        
+        return self.run_test("Create User (Admin)", "POST", "api/admin/users", 200, data=user_data, token=self.admin_token)
+
+    def test_operator_create_user_forbidden(self):
+        """Test that operator cannot create users"""
+        if not self.operator_token:
+            print("❌ No operator token available")
+            return False, {}
+        
+        user_data = {
+            "username": "should_fail",
+            "password": "testpass123",
+            "role": "attendant",
+            "full_name": "Should Fail",
+            "email": "fail@test.com"
+        }
+        
+        return self.run_test("Create User (Operator - Should Fail)", "POST", "api/admin/users", 403, data=user_data, token=self.operator_token)
+
+    # Dashboard stats tests
+    def test_admin_dashboard_stats(self):
+        """Test getting dashboard stats (admin)"""
+        if not self.admin_token:
+            print("❌ No admin token available")
+            return False, {}
+        success, response = self.run_test("Dashboard Stats (Admin)", "GET", "api/admin/dashboard/stats", 200, token=self.admin_token)
+        if success:
+            print(f"   Total Spaces: {response.get('total_spaces', 'N/A')}")
+            print(f"   Occupied: {response.get('occupied_spaces', 'N/A')}")
+            print(f"   Available: {response.get('available_spaces', 'N/A')}")
+            print(f"   Today Revenue: ₹{response.get('today_revenue', 'N/A')}")
+        return success, response
+
+    def test_operator_dashboard_stats(self):
+        """Test getting dashboard stats (operator)"""
+        if not self.operator_token:
+            print("❌ No operator token available")
+            return False, {}
+        return self.run_test("Dashboard Stats (Operator)", "GET", "api/admin/dashboard/stats", 200, token=self.operator_token)
+
+    def test_attendant_dashboard_stats_forbidden(self):
+        """Test that attendant cannot access dashboard stats"""
+        if not self.attendant_token:
+            print("❌ No attendant token available")
+            return False, {}
+        return self.run_test("Dashboard Stats (Attendant - Should Fail)", "GET", "api/admin/dashboard/stats", 403, token=self.attendant_token)
+
+    # Space management tests
+    def test_admin_update_space(self):
+        """Test updating space configuration (admin)"""
+        if not self.admin_token:
+            print("❌ No admin token available")
+            return False, {}
+        
+        space_update = {
+            "maintenance_status": "maintenance",
+            "hourly_rate": 15.0
+        }
+        
+        return self.run_test("Update Space (Admin)", "PUT", "api/admin/spaces/1", 200, data=space_update, token=self.admin_token)
+
+    def test_operator_update_space(self):
+        """Test updating space configuration (operator)"""
+        if not self.operator_token:
+            print("❌ No operator token available")
+            return False, {}
+        
+        space_update = {
+            "maintenance_status": "active",
+            "hourly_rate": 12.0
+        }
+        
+        return self.run_test("Update Space (Operator)", "PUT", "api/admin/spaces/2", 200, data=space_update, token=self.operator_token)
+
+    def test_attendant_update_space_forbidden(self):
+        """Test that attendant cannot update spaces"""
+        if not self.attendant_token:
+            print("❌ No attendant token available")
+            return False, {}
+        
+        space_update = {
+            "maintenance_status": "active",
+            "hourly_rate": 10.0
+        }
+        
+        return self.run_test("Update Space (Attendant - Should Fail)", "PUT", "api/admin/spaces/3", 403, data=space_update, token=self.attendant_token)
+
+    def test_admin_release_space(self):
+        """Test admin releasing a space"""
+        if not self.admin_token:
+            print("❌ No admin token available")
+            return False, {}
+        return self.run_test("Release Space (Admin)", "POST", "api/admin/spaces/1/release", 200, token=self.admin_token)
+
+    def test_admin_get_bookings(self):
+        """Test getting all bookings (admin)"""
+        if not self.admin_token:
+            print("❌ No admin token available")
+            return False, {}
+        success, response = self.run_test("Get All Bookings (Admin)", "GET", "api/admin/bookings", 200, token=self.admin_token)
+        if success and 'bookings' in response:
+            bookings = response['bookings']
+            print(f"   Found {len(bookings)} bookings")
+        return success, response
+
+    def test_admin_analytics(self):
+        """Test getting analytics (admin only)"""
+        if not self.admin_token:
+            print("❌ No admin token available")
+            return False, {}
+        success, response = self.run_test("Get Analytics (Admin)", "GET", "api/admin/analytics", 200, token=self.admin_token)
+        if success:
+            activities = response.get('recent_activities', [])
+            weekly_stats = response.get('weekly_stats', {})
+            print(f"   Recent Activities: {len(activities)}")
+            print(f"   Weekly Bookings: {weekly_stats.get('bookings', 'N/A')}")
+            print(f"   Weekly Revenue: ₹{weekly_stats.get('revenue', 'N/A')}")
+        return success, response
+
+    def test_operator_analytics_forbidden(self):
+        """Test that operator cannot access analytics"""
+        if not self.operator_token:
+            print("❌ No operator token available")
+            return False, {}
+        return self.run_test("Get Analytics (Operator - Should Fail)", "GET", "api/admin/analytics", 403, token=self.operator_token)
+
+    # QR Verification with authentication
+    def test_attendant_verify_qr(self):
+        """Test QR verification with attendant token"""
+        if not self.attendant_token:
+            print("❌ No attendant token available")
+            return False, {}
+        
+        # Create sample QR content
+        qr_content = {
+            "booking_id": "TEST123",
+            "space_id": 1,
+            "vehicle_number": "MH01AB1234",
+            "valid_until": datetime.utcnow().isoformat(),
+            "amount_paid": 20
+        }
+        
+        verify_data = {
+            "qr_content": qr_content
+        }
+        
+        return self.run_test("Verify QR (Attendant)", "POST", "api/verify-qr", 200, data=verify_data, token=self.attendant_token)
+
+    def test_verify_qr_without_auth(self):
+        """Test QR verification without authentication (should fail)"""
+        qr_content = {
+            "booking_id": "TEST123",
+            "space_id": 1,
+            "vehicle_number": "MH01AB1234",
+            "valid_until": datetime.utcnow().isoformat(),
+            "amount_paid": 20
+        }
+        
+        verify_data = {
+            "qr_content": qr_content
+        }
+        
+        return self.run_test("Verify QR (No Auth - Should Fail)", "POST", "api/verify-qr", 401, data=verify_data)
+
     def test_get_spaces(self):
         """Test getting all parking spaces"""
         success, response = self.run_test("Get All Spaces", "GET", "api/spaces", 200)
