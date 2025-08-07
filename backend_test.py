@@ -10,6 +10,10 @@ class SmartParkingAPITester:
         self.tests_passed = 0
         self.booking_id = None
         self.space_id = None
+        # Authentication tokens for different roles
+        self.admin_token = None
+        self.operator_token = None
+        self.attendant_token = None
 
     def run_test(self, name, method, endpoint, expected_status, data=None, headers=None):
         """Run a single API test"""
