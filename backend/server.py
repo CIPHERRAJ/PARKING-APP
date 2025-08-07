@@ -162,13 +162,20 @@ async def create_booking(booking_request: BookingRequest):
     # Generate UPI QR code
     upi_qr = generate_upi_qr(amount, booking_id)
     
+    # Remove MongoDB ObjectId for JSON serialization
+    space_details = {
+        "space_id": space["space_id"],
+        "is_occupied": space["is_occupied"],
+        "zone": space["zone"]
+    }
+    
     return {
         "booking_id": booking_id,
         "amount": amount,
         "upi_id": UPI_ID,
         "upi_qr_code": upi_qr,
         "valid_until": valid_until.isoformat(),
-        "space_details": space
+        "space_details": space_details
     }
 
 @app.post("/api/payment/confirm")
