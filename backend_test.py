@@ -4,7 +4,7 @@ import json
 from datetime import datetime
 
 class SmartParkingAPITester:
-    def __init__(self, base_url="https://4b645cd6-f1d5-4000-9497-5eff2d1e8785.preview.emergentagent.com"):
+    def __init__(self, base_url="https://f0d02614-f4ee-42ad-981b-49fab70b5ae4.preview.emergentagent.com"):
         self.base_url = base_url
         self.tests_run = 0
         self.tests_passed = 0
